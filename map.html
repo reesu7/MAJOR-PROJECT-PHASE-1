@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clement Town City-Scale Grid</title>
+    <style>
+        body { margin: 0; padding: 0; background: #020202; color: white; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
+        
+        header { 
+            background: #0d1117; padding: 12px 25px; border-bottom: 1px solid #21262d; 
+            display: flex; justify-content: space-between; align-items: center; 
+            box-shadow: 0 4px 20px rgba(0,0,0,0.6); z-index: 50; 
+        }
+        
+        h1 { margin: 0; font-size: 1.2rem; display: flex; align-items: center; gap: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #e2e8f0; }
+        
+        .badge { 
+            font-size: 0.6rem; padding: 4px 8px; border-radius: 4px; 
+            background: #7c3aed; color: #fff; font-weight: 800; letter-spacing: 0.5px;
+            box-shadow: 0 0 10px rgba(124, 58, 237, 0.4);
+        }
+
+        main { flex: 1; position: relative; display: flex; }
+        
+        #canvas-wrapper { 
+            flex: 1; position: relative; cursor: crosshair; 
+            background: #050505; 
+            overflow: hidden;
+        }
+        
+        canvas { display: block; width: 100%; height: 100%; }
+        
+        /* Sidebar UI */
+        aside { 
+            width: 380px; background: #0d1117; border-left: 1px solid #21262d; 
+            padding: 25px; display: flex; flex-direction: column; gap: 20px; 
+            box-shadow: -10px 0 30px rgba(0,0,0,0.8); z-index: 40; 
+        }
+        
+        .panel-card { 
+            background: #161b22; padding: 18px; border-radius: 10px; 
+            border: 1px solid #30363d; position: relative;
+        }
+        
+        .panel-card h2 { 
+            margin: 0 0 8px 0; font-size: 0.7rem; color: #8b949e; 
+            text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; 
+        }
+        
+        .status-display { font-size: 1.4rem; font-weight: 900; letter-spacing: -0.5px; }
+        .text-safe { color: #3fb950; text-shadow: 0 0 20px rgba(63, 185, 80, 0.3); }
+        .text-danger { color: #f85149; text-shadow: 0 0 20px rgba(248, 81, 73, 0.4); }
+        .text-warn { color: #d29922; }
+        
+        .btn { 
+            background: linear-gradient(180deg, #1f6feb 0%, #1158c7 100%); 
+            color: white; border: 1px solid #388bfd; padding: 14px; 
+            border-radius: 6px; cursor: pointer; font-weight: 700; 
+            text-transform: uppercase; font-size: 0.85rem; letter-spacing: 1px;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(56, 139, 253, 0.3);
+            text-align: center;
+        }
+        .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(56, 139, 253, 0.5); filter: brightness(1.1); }
+        .btn:active { transform: translateY(1px); }
+        
+        .btn-reset {
+            background: transparent; border: 1px solid #30363d; color: #8b949e;
+            box-shadow: none; font-size: 0.75rem; padding: 10px;
+        }
+        .btn-reset:hover { border-color: #8b949e; color: white; background: #21262d; }
+
+        /* Overlays */
+        .map-label {
+            position: absolute; pointer-events: none; opacity: 0.1;
+            color: white; font-weight: 900; font-family: 'Segoe UI Black', sans-serif;
+            text-transform: uppercase; letter-spacing: 12px; z-index: 10;
+        }
+        
+        .legend { 
+            position: absolute; bottom: 20px; left: 20px; 
+            background: rgba(13, 17, 23, 0.95); padding: 15px; 
+            border-radius: 8px; border: 1px solid #30363d; 
+            backdrop-filter: blur(10px); pointer-events: none;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+            z-index: 30;
+        }
+        .legend-title { font-size: 0.7rem; font-weight: 800; color: #8b949e; text-transform: uppercase; margin-bottom: 10px; letter-spacing: 1px; }
+        .legend-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 0.75rem; color: #c9d1d9; font-weight: 600; }
+        .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+        .legend-line { width: 20px; height: 3px; border-radius: 2px; }
+
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#58a6ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        Clement Town 
+        <span class="badge">MAJOR PROJECT PHASE 1</span>
+    </h1>
+    <div id="sys-status" style="font-family: monospace; color: #3fb950; font-weight: bold; letter-spacing: 1px;">● SATELLITE LINK ACTIVE</div>
+</header>
+
+<main>
+    <div id="canvas-wrapper">
+        <canvas id="mapCanvas"></canvas>
+        
+        <div class="legend">
+            <div class="legend-title">Live Tracking</div>
+            <div class="legend-row"><div class="legend-dot" style="background:#fff; box-shadow: 0 0 10px #fff"></div>Evacuation Vehicle</div>
+            <div class="legend-row"><div class="legend-dot" style="background:#3fb950; box-shadow: 0 0 8px #3fb950"></div>Safe Zone</div>
+            <div class="legend-row"><div class="legend-line" style="background:#3fb950; box-shadow: 0 0 10px #3fb950; height: 4px;"></div>Safe Route</div>
+            <div class="legend-row"><div class="legend-line" style="background:#f85149; height: 4px;"></div>Flooded Artery</div>
+            <div class="legend-row"><div class="legend-line" style="background:#30363d; height: 6px; border: 1px solid #555;"></div>Major Road</div>
+            <div class="legend-row"><div class="legend-line" style="background:none; border-bottom: 2px dotted #555; height: 0;"></div>Minor Street</div>
+        </div>
+    </div>
+    
+    <aside>
+        <div class="panel-card">
+            <h2>Vehicle Status</h2>
+            <div id="vehicle-status" class="status-display text-safe">STANDBY</div>
+            <div id="vehicle-sub" style="font-size: 0.8rem; color: #8b949e; margin-top: 5px;">Ready to deploy</div>
+        </div>
+
+        <div class="panel-card">
+            <h2>Navigation</h2>
+            <div id="nav-display" class="status-display" style="color: white; font-size: 1.1rem;">WAITING...</div>
+            <div id="nav-sub" style="font-size: 0.8rem; color: #8b949e; margin-top: 10px; line-height: 1.4;">
+                Click Start to begin evacuation simulation.
+            </div>
+        </div>
+
+        <button class="btn" onclick="simulation.startEvacuation()">Start Evacuation</button>
+        <button class="btn btn-reset" onclick="simulation.reset()">Reset Map</button>
+
+        <div style="margin-top: auto; border-top: 1px solid #30363d; padding-top: 20px; font-size: 0.75rem; color: #8b949e; line-height: 1.6;">
+            <strong>INTERACTIVE DEMO:</strong><br>
+            1. Click <strong>Start Evacuation</strong>.<br>
+            2. While vehicle is moving, <strong>click roads ahead</strong> to simulate floods.<br>
+            3. Observe real-time path recalculation.
+        </div>
+    </aside>
+</main>
+
+<script>
+/**
+ * CITY-SCALE URBAN EVACUATION SIMULATION V6
+ * Features:
+ * - Massive Map Expansion (Majra to Buddha Temple)
+ * - Differentiated Road Hierarchy
+ * - Dynamic Agent Rerouting
+ */
+
+class Simulation {
+    constructor() {
+        this.canvas = document.getElementById('mapCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        
+        // --- DATA LAYER ---
+        // Coordinates 0-1 mapped to canvas
+        this.locations = [
+            // --- SAFE ZONES ---
+            { id: "isbt", label: "ISBT", type: "safe", x: 0.75, y: 0.15 },
+            { id: "cantt", label: "Army Cantt", type: "safe", x: 0.45, y: 0.10 },
+            { id: "wii", label: "Wildlife Inst.", type: "safe", x: 0.10, y: 0.70 },
+            { id: "buddha", label: "Buddha Temple", type: "safe", x: 0.20, y: 0.90 }, // New Safe Zone
+
+            // --- NORTHERN HUBS ---
+            { id: "majra", label: "Majra", type: "hub", x: 0.65, y: 0.10 },
+            { id: "turner", label: "Turner Rd", type: "hub", x: 0.60, y: 0.25 },
+            { id: "saharanpur", label: "Saharanpur Rd", type: "hub", x: 0.85, y: 0.25 },
+            
+            // --- CENTRAL HUBS ---
+            { id: "subhash", label: "Subhash Ngr", type: "hub", x: 0.50, y: 0.35 },
+            { id: "post", label: "Post Office", type: "hub", x: 0.58, y: 0.45 },
+            { id: "market", label: "Clement Market", type: "hub", x: 0.40, y: 0.50 },
+            { id: "bell", label: "Bell Road", type: "hub", x: 0.45, y: 0.65 },
+            { id: "geu", label: "Graphic Era", type: "start", x: 0.30, y: 0.45 }, // START
+            { id: "gehu", label: "GEHU", type: "hub", x: 0.25, y: 0.40 },
+
+            // --- EASTERN HUBS ---
+            { id: "mohbe", label: "Mohbewala", type: "hub", x: 0.75, y: 0.40 },
+            { id: "mothro", label: "Mothrowala", type: "hub", x: 0.90, y: 0.50 }, // New
+            { id: "doon", label: "Doon Univ", type: "hub", x: 0.85, y: 0.65 }, // New
+            
+            // --- WESTERN HUBS ---
+            { id: "chandra", label: "Chandrabani", type: "hub", x: 0.80, y: 0.75 },
+            { id: "stmary", label: "St Marys", type: "hub", x: 0.20, y: 0.55 },
+            { id: "moravian", label: "Moravian", type: "hub", x: 0.15, y: 0.60 },
+            
+            // --- INTERSECTIONS (for routing density) ---
+            { id: "i1", label: "", type: "node", x: 0.55, y: 0.15 },
+            { id: "i2", label: "", type: "node", x: 0.35, y: 0.30 },
+            { id: "i3", label: "", type: "node", x: 0.15, y: 0.45 },
+            { id: "i4", label: "", type: "node", x: 0.65, y: 0.55 },
+            { id: "i5", label: "", type: "node", x: 0.55, y: 0.75 },
+            { id: "i6", label: "", type: "node", x: 0.30, y: 0.80 }, // Near Buddha
+            { id: "i7", label: "", type: "node", x: 0.75, y: 0.55 },
+        ];
+
+        this.connections = [
+            // --- NORTHERN CORRIDOR ---
+            ["majra", "isbt"], ["majra", "turner"], ["turner", "cantt"],
+            ["isbt", "saharanpur"], ["saharanpur", "mohbe"],
+            ["turner", "i1"], ["i1", "subhash"],
+
+            // --- CENTRAL SPINE ---
+            ["subhash", "geu"], ["subhash", "post"], ["post", "turner"],
+            ["geu", "market"], ["market", "post"], ["market", "bell"],
+            ["post", "mohbe"], ["mohbe", "i4"], ["i4", "bell"],
+            ["bell", "i5"], ["i5", "chandra"],
+
+            // --- WESTERN CORRIDOR ---
+            ["geu", "gehu"], ["gehu", "i2"], ["i2", "cantt"],
+            ["gehu", "stmary"], ["stmary", "moravian"], ["moravian", "wii"],
+            ["wii", "i6"], ["i6", "buddha"], ["bell", "i6"],
+
+            // --- EASTERN CORRIDOR ---
+            ["mohbe", "mothro"], ["mothro", "doon"], ["doon", "chandra"],
+            ["chandra", "i7"], ["i7", "mohbe"],
+
+            // --- CROSS CONNECTIONS ---
+            ["market", "stmary"], ["stmary", "i3"], ["i3", "moravian"],
+            ["i5", "buddha"], ["i7", "doon"], ["geu", "i2"]
+        ];
+
+        this.nodes = [];
+        this.edges = [];
+        this.scenery = { minorRoads: [], buildings: [] };
+        
+        this.floodedEdges = new Set();
+        this.safeIds = ["isbt", "cantt", "wii", "buddha"];
+        
+        // --- AGENT STATE ---
+        this.agent = {
+            active: false,
+            currentNode: "geu", 
+            targetNode: null,   
+            progress: 0,        
+            path: [],           
+            speed: 0.006 // Slightly slower for larger map scale
+        };
+
+        this.time = 0;
+        
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+        this.canvas.addEventListener('mousedown', (e) => this.handleClick(e));
+        
+        this.loop = this.loop.bind(this);
+        requestAnimationFrame(this.loop);
+    }
+
+    resize() {
+        this.canvas.width = this.canvas.parentElement.offsetWidth;
+        this.canvas.height = this.canvas.parentElement.offsetHeight;
+        this.initGraph();
+        this.generateScenery();
+    }
+
+    initGraph() {
+        const w = this.canvas.width;
+        const h = this.canvas.height;
+        const p = 60; // Less padding for bigger feel
+
+        this.nodes = this.locations.map(loc => ({
+            ...loc,
+            sx: p + loc.x * (w - 2*p),
+            sy: p + loc.y * (h - 2*p)
+        }));
+
+        this.edges = [];
+        this.connections.forEach((pair, idx) => {
+            const u = this.nodes.find(n => n.id === pair[0]);
+            const v = this.nodes.find(n => n.id === pair[1]);
+            if (u && v) {
+                const dist = Math.hypot(u.sx - v.sx, u.sy - v.sy);
+                // Slight curve for organic feel
+                const cx = (u.sx + v.sx)/2 + (Math.random()-0.5)*15;
+                const cy = (u.sy + v.sy)/2 + (Math.random()-0.5)*15;
+                this.edges.push({ id: idx, u, v, dist, cx, cy });
+            }
+        });
+        
+        if (this.agent.active) this.recalculateAgentPath();
+    }
+
+    generateScenery() {
+        const w = this.canvas.width;
+        const h = this.canvas.height;
+        this.scenery = { minorRoads: [], buildings: [] };
+        
+        const gridSize = 25; // Dense grid
+        
+        // Vertical lines
+        for(let x = 0; x < w; x += gridSize) {
+            let points = [];
+            for(let y = 0; y < h; y += 20) points.push({x: x + (Math.random()-0.5)*3, y: y});
+            this.scenery.minorRoads.push(points);
+        }
+        // Horizontal lines
+        for(let y = 0; y < h; y += gridSize) {
+            let points = [];
+            for(let x = 0; x < w; x += 20) points.push({x: x, y: y + (Math.random()-0.5)*3});
+            this.scenery.minorRoads.push(points);
+        }
+
+        // Buildings
+        for(let x = 0; x < w; x += gridSize) {
+            for(let y = 0; y < h; y += gridSize) {
+                // Density check (simulate urban clusters)
+                let nearRoad = false;
+                for(let n of this.nodes) {
+                    if(Math.hypot(x-n.sx, y-n.sy) < 150) nearRoad = true;
+                }
+
+                if(nearRoad && Math.random() > 0.4) {
+                    const size = gridSize * 0.7;
+                    const offset = (gridSize - size)/2;
+                    const shade = 10 + Math.random() * 8;
+                    this.scenery.buildings.push({
+                        x: x + offset, y: y + offset, w: size, h: size,
+                        color: `rgb(${shade}, ${shade}, ${shade+2})`
+                    });
+                }
+            }
+        }
+    }
+
+    startEvacuation() {
+        this.agent.active = true;
+        this.agent.currentNode = "geu";
+        this.agent.targetNode = null;
+        this.agent.progress = 0;
+        this.recalculateAgentPath();
+        
+        document.getElementById('vehicle-status').innerText = "EN ROUTE";
+        document.getElementById('vehicle-status').className = "status-display text-warn";
+    }
+
+    recalculateAgentPath() {
+        if (!this.agent.active) return;
+
+        let originId = this.agent.targetNode || this.agent.currentNode;
+        
+        const dist = {};
+        const prev = {};
+        const Q = [];
+
+        this.nodes.forEach(n => {
+            dist[n.id] = Infinity;
+            prev[n.id] = null;
+            Q.push(n.id);
+        });
+
+        dist[originId] = 0;
+
+        while(Q.length > 0) {
+            Q.sort((a,b) => dist[a] - dist[b]);
+            const uId = Q.shift();
+            if(dist[uId] === Infinity) break;
+
+            const myEdges = this.edges.filter(e => e.u.id === uId || e.v.id === uId);
+
+            for(let edge of myEdges) {
+                const v = edge.u.id === uId ? edge.v : edge.u;
+                if(!Q.includes(v.id)) continue;
+
+                const flooded = this.floodedEdges.has(edge.id);
+                const weight = edge.dist + (flooded ? 100000 : 0);
+                
+                if(dist[uId] + weight < dist[v.id]) {
+                    dist[v.id] = dist[uId] + weight;
+                    prev[v.id] = uId;
+                }
+            }
+        }
+
+        let bestZone = null;
+        let minCost = Infinity;
+        for(let id of this.safeIds) {
+            if(dist[id] < minCost) {
+                minCost = dist[id];
+                bestZone = id;
+            }
+        }
+
+        if(bestZone && minCost < 50000) {
+            const newPath = [];
+            let curr = bestZone;
+            while(curr !== originId && curr !== null) {
+                newPath.unshift(curr);
+                curr = prev[curr];
+            }
+            this.agent.path = newPath;
+            this.updateUI(bestZone, 'evacuate');
+        } else {
+            this.agent.path = [];
+            this.updateUI(null, 'trapped');
+        }
+    }
+
+    updateUI(targetId, state) {
+        const nav = document.getElementById('nav-display');
+        const navSub = document.getElementById('nav-sub');
+
+        if(state === 'evacuate') {
+            const targetName = this.nodes.find(n => n.id === targetId).label;
+            nav.innerText = `TO: ${targetName}`;
+            nav.style.color = "#3fb950";
+            navSub.innerText = "Rerouting around hazards...";
+        } else {
+            nav.innerText = "PATH BLOCKED";
+            nav.style.color = "#f85149";
+            navSub.innerText = "Waiting for new path...";
+        }
+    }
+
+    handleClick(e) {
+        const rect = this.canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        let bestDist = 20;
+        let hitEdge = null;
+
+        for(let edge of this.edges) {
+            const d1 = Math.hypot(x - edge.u.sx, y - edge.u.sy);
+            const d2 = Math.hypot(x - edge.v.sx, y - edge.v.sy);
+            const d3 = Math.hypot(x - edge.cx, y - edge.cy);
+            const d = Math.min(d1, d2, d3);
+            
+            if(d < bestDist) {
+                bestDist = d;
+                hitEdge = edge;
+            }
+        }
+
+        if(hitEdge) {
+            if(this.floodedEdges.has(hitEdge.id)) this.floodedEdges.delete(hitEdge.id);
+            else this.floodedEdges.add(hitEdge.id);
+            this.recalculateAgentPath();
+        }
+    }
+
+    reset() {
+        this.floodedEdges.clear();
+        this.agent.active = false;
+        this.agent.path = [];
+        this.agent.targetNode = null;
+        document.getElementById('vehicle-status').innerText = "STANDBY";
+        document.getElementById('vehicle-status').className = "status-display text-safe";
+        document.getElementById('nav-display').innerText = "WAITING...";
+        this.recalculateAgentPath();
+    }
+
+    updateAgent() {
+        if (!this.agent.active) return;
+
+        if (this.agent.targetNode) {
+            this.agent.progress += this.agent.speed;
+            
+            if (this.agent.progress >= 1) {
+                this.agent.currentNode = this.agent.targetNode;
+                this.agent.targetNode = null;
+                this.agent.progress = 0;
+                
+                if (this.agent.path.length > 0) {
+                    this.agent.targetNode = this.agent.path.shift();
+                } else {
+                    if (this.safeIds.includes(this.agent.currentNode)) {
+                        this.agent.active = false;
+                        document.getElementById('vehicle-status').innerText = "ARRIVED";
+                        document.getElementById('vehicle-status').className = "status-display text-safe";
+                        document.getElementById('nav-display').innerText = "SAFE";
+                    }
+                }
+            }
+        } else {
+            if (this.agent.path.length > 0) {
+                this.agent.targetNode = this.agent.path.shift();
+            }
+        }
+    }
+
+    getAgentPos() {
+        const u = this.nodes.find(n => n.id === this.agent.currentNode);
+        if (!this.agent.targetNode) return { x: u.sx, y: u.sy };
+
+        const v = this.nodes.find(n => n.id === this.agent.targetNode);
+        const edge = this.edges.find(e => (e.u.id === u.id && e.v.id === v.id) || (e.u.id === v.id && e.v.id === u.id));
+
+        if (!edge) return { x: u.sx, y: u.sy };
+
+        const t = this.agent.progress;
+        const reverse = (edge.v.id === u.id);
+        const p0 = reverse ? edge.v : edge.u;
+        const p2 = reverse ? edge.u : edge.v;
+        const p1 = { sx: edge.cx, sy: edge.cy };
+
+        const ix = Math.pow(1-t, 2) * p0.sx + 2*(1-t)*t * p1.sx + Math.pow(t, 2) * p2.sx;
+        const iy = Math.pow(1-t, 2) * p0.sy + 2*(1-t)*t * p1.sy + Math.pow(t, 2) * p2.sy;
+
+        return { x: ix, y: iy };
+    }
+
+    loop() {
+        this.time += 0.02;
+        this.updateAgent();
+        
+        const ctx = this.ctx;
+        const w = this.canvas.width;
+        const h = this.canvas.height;
+
+        ctx.fillStyle = "#050505";
+        ctx.fillRect(0,0,w,h);
+
+        // --- LAYER 1: MINOR ROADS ---
+        ctx.beginPath();
+        ctx.strokeStyle = "#1f2937"; 
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 6]); 
+        for(let roadPoints of this.scenery.minorRoads) {
+            if(roadPoints.length < 2) continue;
+            ctx.moveTo(roadPoints[0].x, roadPoints[0].y);
+            for(let i=1; i<roadPoints.length; i++) ctx.lineTo(roadPoints[i].x, roadPoints[i].y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]); 
+
+        // --- LAYER 2: BUILDINGS ---
+        for(let b of this.scenery.buildings) {
+            ctx.fillStyle = b.color;
+            ctx.fillRect(b.x, b.y, b.w, b.h);
+        }
+
+        // --- LAYER 3: MAJOR ROADS ---
+        // 1. Outlines
+        for(let edge of this.edges) {
+            ctx.beginPath();
+            ctx.moveTo(edge.u.sx, edge.u.sy);
+            ctx.quadraticCurveTo(edge.cx, edge.cy, edge.v.sx, edge.v.sy);
+            ctx.strokeStyle = "#252b36"; 
+            ctx.lineWidth = 12; 
+            ctx.stroke();
+        }
+        // 2. Asphalt
+        for(let edge of this.edges) {
+            ctx.beginPath();
+            ctx.moveTo(edge.u.sx, edge.u.sy);
+            ctx.quadraticCurveTo(edge.cx, edge.cy, edge.v.sx, edge.v.sy);
+            ctx.strokeStyle = "#374151"; 
+            ctx.lineWidth = 8;
+            ctx.stroke();
+        }
+        // 3. Flood Overlay
+        for(let edge of this.edges) {
+            if(this.floodedEdges.has(edge.id)) {
+                ctx.beginPath();
+                ctx.moveTo(edge.u.sx, edge.u.sy);
+                ctx.quadraticCurveTo(edge.cx, edge.cy, edge.v.sx, edge.v.sy);
+                ctx.strokeStyle = "#f85149";
+                ctx.lineWidth = 6;
+                ctx.setLineDash([10, 8]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+        }
+        // 4. Safe Route Overlay
+        if(this.agent.active && this.agent.path.length > 0) {
+            ctx.beginPath();
+            let routeNodes = [this.agent.currentNode, ...this.agent.path];
+            if(this.agent.targetNode) routeNodes = [this.agent.targetNode, ...this.agent.path];
+
+            for(let i=0; i<routeNodes.length-1; i++) {
+                const uId = routeNodes[i];
+                const vId = routeNodes[i+1];
+                const edge = this.edges.find(e => (e.u.id === uId && e.v.id === vId) || (e.u.id === vId && e.v.id === uId));
+                if(edge) {
+                    ctx.beginPath();
+                    ctx.moveTo(edge.u.sx, edge.u.sy);
+                    ctx.quadraticCurveTo(edge.cx, edge.cy, edge.v.sx, edge.v.sy);
+                    ctx.strokeStyle = "#3fb950";
+                    ctx.lineWidth = 5;
+                    ctx.stroke();
+                }
+            }
+        }
+
+        // --- LAYER 4: NODES ---
+        for(let node of this.nodes) {
+            if(node.type === 'node') continue;
+            let r = 4;
+            let color = "#8b949e";
+            if(node.type === 'start') { color = "#58a6ff"; r = 7; }
+            else if(node.type === 'safe') { color = "#3fb950"; r = 8; }
+
+            ctx.beginPath();
+            ctx.arc(node.sx, node.sy, r, 0, Math.PI*2);
+            ctx.fillStyle = color;
+            ctx.fill();
+
+            // Labels
+            ctx.font = node.type !== 'hub' ? "800 11px Segoe UI" : "600 9px Segoe UI";
+            ctx.textAlign = "center";
+            const txt = node.label.toUpperCase();
+            const m = ctx.measureText(txt);
+            ctx.fillStyle = "rgba(13, 17, 23, 0.9)";
+            ctx.fillRect(node.sx - m.width/2 - 4, node.sy - 24, m.width + 8, 14);
+            ctx.fillStyle = node.type === 'safe' ? "#3fb950" : (node.type === 'start' ? "#58a6ff" : "#c9d1d9");
+            ctx.fillText(txt, node.sx, node.sy - 14);
+        }
+
+        // --- LAYER 5: AGENT ---
+        if(this.agent.active) {
+            const pos = this.getAgentPos();
+            
+            ctx.shadowColor = "#fff";
+            ctx.shadowBlur = 15;
+            
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y, 6, 0, Math.PI*2);
+            ctx.fillStyle = "#fff";
+            ctx.fill();
+            
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y, 10 + Math.sin(this.time*10)*3, 0, Math.PI*2);
+            ctx.strokeStyle = "rgba(255,255,255,0.5)";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            ctx.shadowBlur = 0;
+        }
+
+        requestAnimationFrame(this.loop);
+    }
+}
+
+const simulation = new Simulation();
+
+</script>
+</body>
+</html>
